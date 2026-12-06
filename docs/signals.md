@@ -132,12 +132,16 @@ most of the manual entries in `data_periods.md`.
 | ⚪ | `Settings/CGwacs/AcPowerSetPoint` | Grid set point |
 | ⚪ | `Settings/CGwacs/MaxFeedInPower`, `OvervoltageFeedIn`, `PreventFeedback` | Export settings (3.68 kW cap) |
 | ⚪ | `Settings/CGwacs/BatteryLife/Schedule/Charge/<0–4>/Day`, `Start`, `Duration`, `Soc` | The scheduled-charge windows themselves |
-| ⚪ | `Settings/DynamicEss/Mode` | Whether Victron Dynamic ESS is on or off ❔ |
+| 🟡 | `Settings/DynamicEss/Mode` | Whether Victron Dynamic ESS is actually on (0 = off). The most important setting to log |
 
 ## 7. Victron Dynamic ESS (now off)
 
-DESS was switched off on 24 Nov 2026. While it's on, the GX publishes its
-plan, which would let the benchmark compare its decisions with yours:
+DESS ran until 24 Nov 2026, again on 1–2 Dec 2026, and is currently off. VRM
+has two switches for it: the setup page (Settings → Dynamic ESS) and the
+dashboard Controls toggle. Only the second decides whether it runs, and it
+writes `settings/0/Settings/DynamicEss/Mode` on the GX, so log that setting
+rather than trusting VRM's pages. While it's on, the GX publishes its plan,
+which would let the benchmark compare its decisions with yours:
 
 - `system/0/DynamicEss/Strategy`, `.../TargetSoc`, `.../WindowSlot`, `.../ErrorCode` ❔
 - `settings/0/Settings/DynamicEss/Schedule/<0–47>/Start`, `Duration`, `Soc`, `Strategy`, `AllowGridFeedIn` ❔
@@ -174,6 +178,13 @@ list. Still to add:
 | ⚪ | ctlv3 | Room temperature and setpoint for the controlled zone | Heat loss calculation |
 | ⚪ | ctlv3 | Hot water and heating mode settings, heating curve | Settings in force (log on change) |
 | ⚪ | hmux0 | Energy counters, if a working field is found | Cross-check the daily yields |
+
+The VWZ AI control box (eBUS address 76, `vwzio`) only offers service-level
+test readings (three-way valve position, cylinder and outdoor temperature) that
+return nothing unless its test mode is switched on. They aren't logged, and
+ebusd stays at its default access level so the test-mode writes can't be
+reached. Heating and hot water are told apart from `YieldHcDay` and
+`YieldHwcDay` instead.
 
 ## 11. Other house loads
 
