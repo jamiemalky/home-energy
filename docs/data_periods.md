@@ -7,6 +7,7 @@ Newest first. Dates marked *to confirm* need checking against the source.
 | Date | Event | Effect on analysis |
 | --- | --- | --- |
 | 2026-12-05 to 2026-12-06 | Heating off for pipework upgrade (5 Dec and morning of 6 Dec); flow with all circuits open rose from about 1,200 to 1,270 l/h | Exclude the outage and the reheat; heat pump flow and possibly COP change from here |
+| 2026-12-04 | Hot water target increased from 45 °C to 48 °C | Hot water energy, cycle frequency and COP change from here |
 | 2026-12-03 | Manual battery export at a high Agile Outgoing price, 16:00–19:00, by setting the ESS grid setpoint negative *(confirm it ran)* | Not normal battery behaviour; exclude from strategy comparisons |
 | 2026-12-02 | Victron Dynamic ESS switched off again (about 14:40); scheduled charging back on | Start of the second scheduled-charging period |
 | 2026-12-01 | Victron Dynamic ESS on from about 12:35 (enabled in the VRM dashboard controls); scheduled charge levels disabled | One day of DESS data for comparison |
