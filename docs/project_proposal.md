@@ -1,10 +1,10 @@
 # Home Energy Data Project — Proposal
 
-Last updated 24 November 2026
+Last updated Dec 6, 2026
 
 ## Summary
 
-This project logs a home's solar, battery, heat pump and room-temperature data into a PostgreSQL database every 10–60 seconds, on a small home server. The data is used to measure heat pump performance, model the house's heat loss, catch faults early, and finally schedule the battery, EV, heating and hot water against half-hourly electricity prices with a custom optimiser. The same control layer lets the battery take part in Axle Energy's virtual power plant (VPP), earning payments for supporting the grid. The flows, schema, analysis and dashboards all live in this repository, so the whole system can be rebuilt from scratch.
+This project logs a home's solar, battery, heat pump and room-temperature data into a PostgreSQL database every 10–60 seconds, on a small home server. The data is used to measure heat pump performance, model the house's heat loss, catch faults early, and finally schedule the battery, EV, heating and hot water against half-hourly electricity prices with a custom optimiser. The same control layer lets the battery export when Agile Outgoing prices are high and respond to paid grid-flexibility events. The flows, schema, analysis and dashboards all live in this repository, so the whole system can be rebuilt from scratch.
 
 ## Goals
 
@@ -12,7 +12,7 @@ This project logs a home's solar, battery, heat pump and room-temperature data i
 
 - Lower running costs, by moving battery, EV, heating and hot water use into cheap and solar-rich periods.
 - The right Octopus tariff for each season, chosen from modelled costs on the house's own half-hourly data rather than estimates.
-- Extra income from grid-support events through the Axle VPP, without compromising the house's own needs.
+- Extra income from exporting at high Agile Outgoing prices and from grid-flexibility events, without compromising the house's own needs.
 - Better heat pump efficiency, by tuning the heating curve and hot water settings from measured COP rather than guesswork.
 - Earlier fault detection: failed defrosts, communication faults, falling system pressure or a cylinder not reaching temperature, spotted before they mean a cold house or a cold shower.
 - A measured picture of the house: its heat-loss coefficient, room-by-room heating demand, and where each kWh came from.
@@ -29,32 +29,7 @@ This project logs a home's solar, battery, heat pump and room-temperature data i
 
 The project builds on equipment already installed: a Victron EasySolar inverter-charger with a GX device, 20 kWh of LiFePO4 batteries and 9 kW of solar; an EM112 grid meter; a Vaillant aroTHERM air-source heat pump with a sensoCOMFORT controller; underfloor heating and radiators with Heatmiser neo room thermostats; and Octopus time-of-use import and export tariffs, chosen by season (Cosy import for winter 2026–27).
 
-```mermaid
-flowchart LR
-    subgraph Sources
-        V[Victron GX<br/>solar, battery, grid]
-        E[eBUS adapter<br/>heat pump]
-        N[Heatmiser neoHub<br/>room temperatures]
-        A[Online APIs<br/>prices, weather, forecasts, Axle]
-    end
-    subgraph Server[Home server - Proxmox]
-        M[Mosquitto<br/>MQTT broker] --> R[Node-RED<br/>collect, store, control]
-        R --> P[(PostgreSQL)]
-        P --> G[Python and Grafana<br/>analysis and optimiser]
-    end
-    subgraph Outputs
-        D[Grafana dashboards]
-        H[Smart display<br/>switches and alerts]
-        B[Nightly backups]
-    end
-    V <--> M
-    E --> M
-    N --> R
-    A --> R
-    G --> D
-    R <--> H
-    P --> B
-```
+&#91;embedded content: system architecture · 4 sources, the home server, 4 outputs\]
 
 The Victron and smart-display links run both ways, because later stages send control commands back out; everything else is read-only.
 
@@ -82,7 +57,7 @@ Everything is free and open source. Proxmox keeps each service separate, so any 
 
 | Component | Runs on | Role |
 | --- | --- | --- |
-| Venus OS Large | Victron GX | Victron firmware with Node-RED built in; runs the grid-meter services and the battery-side control flows, including Axle VPP events |
+| Venus OS Large | Victron GX | Victron firmware with Node-RED built in; runs the grid-meter services and the battery-side control flows, including export and grid-event control |
 | Proxmox VE | Mini PC | Hypervisor: runs the data stack and optional services as separate virtual machines or containers, with snapshots |
 | Debian | Proxmox VM or container | Host for the data stack |
 | Mosquitto | Data stack | MQTT broker that every data source publishes into |
@@ -92,14 +67,14 @@ Everything is free and open source. Proxmox keeps each service separate, so any 
 | Venus OS MQTT | Victron GX | Publishes inverter, battery, solar and grid data; needs a keepalive about once a minute |
 | neoHub local API (neohubapi library) | Data stack | Polls room temperatures and setpoints every 1–5 minutes |
 | Octopus Agile API | Internet | Half-hourly Agile prices, published around 4pm for the next day, and historical rates for every tariff |
-| Axle Energy API | Internet | Grid-support event notifications and results for the VPP |
+| Grid-event sources | Internet | Flexibility event windows from the supplier, or from Axle Energy if it adds Victron support |
 | Open-Meteo, Forecast.Solar or Solcast | Internet | Weather and solar forecasts |
 | Python: pandas, psycopg, pvlib, PuLP or scipy, pytest | Data stack or laptop | Analysis, forecasting, the optimiser and its tests |
 | Grafana | Data stack | Dashboards built from SQL queries |
 | node-red-contrib-google-smarthome, with a Cloudflare or Tailscale tunnel | Data stack | Exposes virtual switches such as Charge EV now to the smart display, without opening router ports |
 | Home Assistant OS (optional) | Proxmox VM | Future integrations, sharing the same MQTT broker |
 | Git and GitHub | Everywhere | This repository: flows, schema, analysis code and dashboard definitions |
-| pg_dump and restic | Data stack | Nightly backups to the external drive and an off-site cloud bucket |
+| pg\_dump and restic | Data stack | Nightly backups to the external drive and an off-site cloud bucket |
 
 ## Measurables
 
@@ -117,7 +92,7 @@ Success is judged on data quality first, then on what the data reveals, and last
 | Tariff choice | Modelled annual cost of each allowed Octopus import and export pairing, on the house's own data | Recommendation reviewed each season |
 | House model | Heat-loss coefficient in W/K, with an uncertainty range | Compared with the design heat-loss calculation |
 | Forecasting | Solar and load forecast error, as mean absolute error in kWh per day | Each forecast source compared on the same days |
-| VPP | Events joined, energy delivered and income earned; every event ends with the system back in its normal state | All events handled safely; income reported monthly |
+| Export and grid events | Exports and events run, energy delivered and income earned; every event ends with the system back in its normal state | All events handled safely; income reported monthly |
 | Optimiser | Share of the best possible saving achieved, against the best current strategy (scheduled charging in winter, Victron Dynamic ESS in summer), in shadow mode | At least 4 weeks at parity or better before it takes control |
 
 ## Stages
@@ -170,8 +145,8 @@ Eleven stages, each ending in something that works and is committed to Git. Stag
 ### 8. Analysis and dashboards
 
 - **Goal:** the first findings, written up.
-- **Requires:** SQL views for daily energy; Python analysis of COP, energy sourcing, heat loss and defrost behaviour; Grafana dashboards exported to this repository.
-- **Done when:** a short write-up reports COP against outdoor temperature, the heat-loss coefficient, where the heat pump's electricity comes from, and how often it defrosts.
+- **Requires:** SQL views for daily energy; Python analysis of COP, energy sourcing, heat loss and defrost behaviour; Grafana dashboards exported to this repository. Optional: one analysis repeated in Databricks Free Edition with PySpark on a Parquet export, kept to aggregated outputs.
+- **Done when:** a short write-up reports COP against outdoor temperature, the measured heat-loss coefficient against the installer's 9 kW design calculation, where the heat pump's electricity comes from, and how often it defrosts.
 
 ### 9. Household interface and alerts
 
@@ -179,16 +154,16 @@ Eleven stages, each ending in something that works and is committed to Git. Stag
 - **Requires:** Heatmiser linked to Google Home; virtual switches such as Charge EV now and Boost hot water; spoken announcements and phone alerts from Node-RED for faults, low system pressure and cheap-price periods. Load shedding on the grid-meter reading is built here, before any automatic control.
 - **Done when:** a switch on the smart display sets an override that expires on its own and respects every safety limit, and a simulated fault raises an alert.
 
-### 10. Axle VPP participation
+### 10. Export and grid-flexibility events
 
-- **Goal:** the battery taking part in Axle Energy grid-support events automatically and safely.
-- **Requires:** a Node-RED flow on the GX that receives events from the Axle API, pauses the active battery strategy (scheduled charging or Victron Dynamic ESS) for the event window, sets the ESS grid setpoint to export at the agreed power, and restores normal operation afterwards. Safety features come first: a state-of-charge floor, an absolute end-time timer independent of the event logic, and a restore-to-safe-state on Node-RED startup. Every event is logged to the database.
-- **Done when:** a test event and then several real events run end to end, the system returns to its normal state every time, and delivered energy and income are reported.
+- **Goal:** the battery exporting automatically and safely when Agile Outgoing prices are high or a paid grid-flexibility event is on. Axle Energy's VPP does not support Victron inverters as of December 2026; the flow is built so Axle can be added if that changes.
+- **Requires:** a Node-RED flow on the GX that takes export windows from an Agile Outgoing price threshold or a supported event source, pauses the active battery strategy (scheduled charging or Victron Dynamic ESS) for the event window, sets the ESS grid setpoint to export at the agreed power, and restores normal operation afterwards. Safety features come first: a state-of-charge floor, an absolute end-time timer independent of the event logic, and a restore-to-safe-state on Node-RED startup. Every event is logged to the database.
+- **Done when:** a test window and then several real exports or events run end to end, the system returns to its normal state every time, and delivered energy and income are reported.
 
 ### 11. Forecasting and optimiser
 
 - **Goal:** a scheduler for the battery, EV, heating and hot water that beats the best current strategy: scheduled charging in winter, Victron Dynamic ESS in summer.
-- **Requires:** a load model trained on the logged data, solar and weather forecasts, a tariff module that reads the current Octopus tariff from the account API and turns it into half-hourly import and export prices (so the same optimiser works on Cosy, Agile or any other tariff, and the stage 2 tariff comparison reuses it), and a linear programme over 48 half-hour slots, solved with PuLP or scipy and re-run every half hour. It runs in shadow mode first and is backtested against the best current strategy. VPP event windows are treated as fixed commitments.
+- **Requires:** a load model trained on the logged data, solar and weather forecasts, a tariff module that reads the current Octopus tariff from the account API and turns it into half-hourly import and export prices (so the same optimiser works on Cosy, Agile or any other tariff, and the stage 2 tariff comparison reuses it), and a linear programme over 48 half-hour slots, solved with PuLP or scipy and re-run every half hour. It runs in shadow mode first and is backtested against the best current strategy. Grid event windows are treated as fixed commitments.
 - **Done when:** four weeks in shadow mode show parity or better. Only then does it take control, with the previous strategy kept as the fallback.
 
 ## Risks and safeguards
@@ -198,10 +173,10 @@ The main risks come from the control stages, so safety logic is built before any
 | Risk | Safeguard |
 | --- | --- |
 | Overloading the incoming supply: heat pump, EV and immersion are all on the grid side of the inverter | Load shedding on the grid-meter reading with a ceiling of about 65–70 A; every override still passes through it |
-| An override, schedule or VPP event left running | Every override expires on its own; an absolute end-time timer sits outside the event logic |
-| Battery run too low, including during a VPP event | A state-of-charge floor of 15%, matching the minimum set in Victron Dynamic ESS, that no schedule or event can breach |
+| An override, schedule or export event left running | Every override expires on its own; an absolute end-time timer sits outside the event logic |
+| Battery run too low, including during an export event | A state-of-charge floor of 15%, matching the minimum set in Victron Dynamic ESS, that no schedule or event can breach |
 | Node-RED restarts mid-action | Restore a safe state on startup, with ESS scheduled charging as the fallback |
-| The battery strategy and a VPP event fighting each other | The active strategy is paused for the event window and restored automatically when it ends |
+| The battery strategy and an export event fighting each other | The active strategy is paused for the event window and restored automatically when it ends |
 | Writing to the eBUS upsets the heat pump | ebusd stays read-only until logging is proven |
 | Losing the grid meter after a firmware update | Back up the meter services first, keep dependencies in `/data`, and note the firmware version for rollback |
 | Server hardware failure | Proxmox snapshots, tested off-box backups, and a rebuild path documented in this repository |
@@ -212,7 +187,7 @@ The main risks come from the control stages, so safety logic is built before any
 
 ## Repository layout
 
-- `venus/`: GX service scripts for the grid meter (stage 1) and GX Node-RED flows, including the VPP flow
+- `venus/`: GX service scripts for the grid meter (stage 1) and GX Node-RED flows, including the export and grid-event flow
 - `infra/`: Proxmox and VM setup notes, service configuration
 - `flows/`: Node-RED flow exports from the home server (JSON)
 - `db/`: schema and migrations

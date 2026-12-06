@@ -66,7 +66,8 @@ Changed from the defaults (press F10 at power-on to reach the BIOS):
 | Software | ebusd 26.1, installed in the data container from the GitHub release `.deb` (does not update automatically) |
 | Definitions | Local copy of the ebusd configuration in `/opt/ebusd-config` (cloned from github.com/eBUS/ebus.github.io) |
 | Outdoor unit | Reports as `HMUX0`, which has no official definition file. `08.hmu.csv` was copied to `08.hmux0.csv`; most values decode, but `CurrentYieldPower`, `RunDataStatuscode`, `ConsumptionTotal` and `YieldTotal` do not |
-| Devices found | `hmux0` (outdoor unit, address 08), `ctlv3` (sensoCOMFORT, 15), `vwzio` (VWZ AI indoor unit, 76) |
+| Devices found | `hmux0` (outdoor unit, address 08), `ctlv3` (sensoCOMFORT, 15), `vwzio` (VWZ AI control box, 76) |
+| VWZ AI | Only offers service-level test readings (three-way valve, cylinder and outdoor temperature) that return nothing unless test mode is on. Not used; ebusd stays at its default access level so the test-mode writes can't be reached |
 | Use | Read-only. No settings are written to the heat pump |
  
 Settings in `/etc/default/ebusd`:
