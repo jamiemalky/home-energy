@@ -31,3 +31,13 @@ survives firmware updates.
 Copy the files above back to their locations on the GX, make them
 executable with `chmod +x`, copy socat to `/data/bin/`, then run
 `/data/rc.local`.
+
+
+## Agile export flow
+
+`flows/agile_export.json` runs in Node-RED on the GX (since 10 Dec 2026). Every minute it sets the ESS grid setpoint to −3,600 W (export) when the Agile Outgoing price for the current half-hour is at or above 30p, it is outside the Cosy cheap windows (04:00–07:00, 13:00–16:00, 22:00–00:00), and the battery is above its reserve; otherwise 50 W. The reserve is 5% above the 20% minimum, plus enough during 16:00–19:00 to carry the house to the end of the peak.
+
+- The export tariff code is read from the Octopus account API daily (and at start-up); prices are fetched hourly from the public products API.
+- The API key is held in the http request node's credentials, so it isn't in the export. Replace the account number in the node's URL after importing.
+- ESS scheduled charging still does the charging; this flow only adds exports.
+- Enable and Disable buttons pause it without redeploying; it starts enabled after a restart.

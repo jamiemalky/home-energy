@@ -6,8 +6,21 @@ Newest first. Dates marked *to confirm* need checking against the source.
 
 | Date | Event | Effect on analysis |
 | --- | --- | --- |
+| 2026-12-28 | Hot water temperature raised to 55°C as not enough hot water for bath | Just a note |
+| 2026-12-22 | Heating curve raised from 0.5 to 0.55: at 0.5 the house settled at about 17.5 °C against an 18.5 °C setpoint | Flow temperature and COP change from here; 19–22 Dec at 0.5 shows the curve's lower limit |
+| 2026-12-19 | Heating curve lowered from 0.6 to 0.5 *(confirm date)* | Flow temperature and COP change from here; compare COP only within one curve setting |
+| 2026-12-17 | Heating curve lowered from 0.7 to 0.6 *(confirm date)* | Flow temperature and COP change from here; compare COP only within one curve setting |
+| 2026-12-14 | Hot water switched back from time-controlled to manual (reheats whenever the cylinder drops below target); time windows ran short for the household | Hot water cycles can fall in any price period again; compare hot water cost and COP before and after |
+| 2026-12-14 | Heating curve lowered from 0.75 to 0.7; room setpoint raised from 18 °C to 18.5 °C *(confirm date)* | Flow temperature and COP change from here; compare COP only within one curve setting |
+| <DATE> | Heatmiser room temperatures, targets and heating status logged every 60 s (from about <TIME>); hallway temperature added from the sensoCOMFORT | Start of room data: heat loss per room becomes possible |
+| <DATE> | Import and export prices stored on the server in the `prices` table (backfilled two days) | Prices available for costs and the backtest from here |
+| 2026-12-10 | Node-RED on the GX exports at −3.6 kW whenever Agile Outgoing is at or above 30p, outside the Cosy cheap windows, keeping a reserve during the 16:00–19:00 peak; scheduled charging unchanged | Battery behaviour changes from here: exports appear outside the scheduled charges |
+| 2026-12-07 | Network moved to fixed addresses after the router reset; grid meter lost for a few minutes around 10:50 (inverter in passthrough) and Victron logging paused until Node-RED was updated | Short gaps in both sources this morning |
+| 2026-12-07 | Weekly legionella cycle seen running 05:00–07:00 on Mondays: about 8.4 kWh of heat at COP about 1.4, cylinder to about 70 °C | Exclude Monday early mornings from normal hot water and COP analysis |
+| 2026-12-06 | Heating curve changed to 0.75 (previous value to confirm); room setpoint 18 °C | Flow temperature and COP change from here; don't mix with earlier days when comparing COP |
+| 2026-12-04 to 2026-12-06 | Router reset at 02:19 on 4 Dec moved the eBUS adapter's address; no heat pump data until 22:43 on 6 Dec | Heat pump data missing; Victron data unaffected |
+| 2026-11-24 to 2026-12-07 | Night-time load investigated: the 3–5 kW overnight peaks were the heat pump's own draw on cold nights (old steeper curve, plus reheats); base load is a steady 0.4–0.5 kW | Explains the night spike; recheck on the first cold night at curve 0.75 |
 | 2026-12-05 to 2026-12-06 | Heating off for pipework upgrade (5 Dec and morning of 6 Dec); flow with all circuits open rose from about 1,200 to 1,270 l/h | Exclude the outage and the reheat; heat pump flow and possibly COP change from here |
-| 2026-12-04 | Hot water target increased from 45 °C to 48 °C | Hot water energy, cycle frequency and COP change from here |
 | 2026-12-03 | Manual battery export at a high Agile Outgoing price, 16:00–19:00, by setting the ESS grid setpoint negative *(confirm it ran)* | Not normal battery behaviour; exclude from strategy comparisons |
 | 2026-12-02 | Victron Dynamic ESS switched off again (about 14:40); scheduled charging back on | Start of the second scheduled-charging period |
 | 2026-12-01 | Victron Dynamic ESS on from about 12:35 (enabled in the VRM dashboard controls); scheduled charge levels disabled | One day of DESS data for comparison |

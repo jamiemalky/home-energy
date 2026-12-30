@@ -1,6 +1,6 @@
 # Home Energy Data Project — Proposal
 
-Last updated Dec 6, 2026
+Last updated 10 Dec 2026
 
 ## Summary
 
@@ -29,7 +29,32 @@ This project logs a home's solar, battery, heat pump and room-temperature data i
 
 The project builds on equipment already installed: a Victron EasySolar inverter-charger with a GX device, 20 kWh of LiFePO4 batteries and 9 kW of solar; an EM112 grid meter; a Vaillant aroTHERM air-source heat pump with a sensoCOMFORT controller; underfloor heating and radiators with Heatmiser neo room thermostats; and Octopus time-of-use import and export tariffs, chosen by season (Cosy import for winter 2026–27).
 
-&#91;embedded content: system architecture · 4 sources, the home server, 4 outputs\]
+![Diagram: Every data source flows through the home server into one database (system architecture · 4 sources, the home server, 4 outputs)](images/chart-c50b3a441e1d2070.png)
+
++ Victron GX · Solar, battery, grid via MQTT
++ eBUS adapter · Heat pump via ebusd
++ Heatmiser neoHub · Room temps via local API
++ Online APIs · Prices, weather, forecasts
++ Home server (Proxmox)
+  + Mosquitto · MQTT broker
+  + Node-RED · Collect, store, control
+  + PostgreSQL (highlighted) · Readings and forecasts
+  + Python and Grafana · Analysis and optimiser
++ Grafana dashboards · Phone and laptop
++ Smart display · Switches and voice alerts
++ This repository · Flows, schema, analysis code
++ Nightly backups · External drive and cloud
++ Victron GX ↔ Home server (Proxmox)
++ eBUS adapter → Home server (Proxmox)
++ Heatmiser neoHub → Home server (Proxmox)
++ Online APIs → Home server (Proxmox)
++ Home server (Proxmox) → Grafana dashboards
++ Home server (Proxmox) ↔ Smart display
++ Home server (Proxmox) → This repository
++ Home server (Proxmox) → Nightly backups
++ Mosquitto → Node-RED
++ Node-RED → PostgreSQL
++ PostgreSQL → Python and Grafana
 
 The Victron and smart-display links run both ways, because later stages send control commands back out; everything else is read-only.
 
@@ -109,7 +134,7 @@ Eleven stages, each ending in something that works and is committed to Git. Stag
 ### 2. Feasibility backtest and tariff comparison on existing data (solar and battery only)
 
 - **Goal:** early, evidence-based answers to two questions, using data that already exists and before any new hardware arrives: could a custom battery schedule beat Victron Dynamic ESS and a simple rule that charges to 100% in every cheap slot, and which Octopus import and export tariffs suit the house best, season by season?
-- **Requires:** historical solar, consumption, grid and battery data exported from VRM (CSV download or the VRM API), and historical unit rates and standing charges for the candidate tariffs from Octopus's public API for the local region: Agile, Cosy, Go, Flux and Tracker on import, and Agile Outgoing and fixed export on the export side. A Python model of the battery (usable capacity, charge and discharge power limits, round-trip efficiency, the 15% state-of-charge floor and the export limit), solved as the same half-hourly linear programme planned for stage 11, using PuLP, and re-run under each tariff, because the best battery schedule changes with the tariff. Heat pump, EV and hot water use are treated as fixed demand, because they can't be shifted in hindsight. Only import and export pairings that Octopus actually allows are compared. Because periods differ in weather and demand, each strategy (actual, cheap-slot rule, optimised) is scored as the share of the best possible saving it achieved.
+- **Requires:** historical solar, consumption, grid and battery data exported from VRM (CSV download or the VRM API), and historical unit rates and standing charges for the candidate tariffs from Octopus's public API for the local region: Agile, Cosy, Go, Flux and Tracker on import, and Agile Outgoing and fixed export on the export side. A Python model of the battery (usable capacity, charge and discharge power limits, round-trip efficiency, the 20% state-of-charge floor and the export limit), solved as the same half-hourly linear programme planned for stage 11, using PuLP, and re-run under each tariff, because the best battery schedule changes with the tariff. Heat pump, EV and hot water use are treated as fixed demand, because they can't be shifted in hindsight. Only import and export pairings that Octopus actually allows are compared. Because periods differ in weather and demand, each strategy (actual, cheap-slot rule, optimised) is scored as the share of the best possible saving it achieved.
 - **Done when:** a notebook and a short write-up in `docs/` report, over at least a month of data: actual cost; optimised cost on the current tariff and the gap between them; and the annualised cost of each allowed tariff pairing, standing charges included. The write-up states plainly that optimised figures assume perfect foresight and are therefore an upper bound, recommends a tariff for winter and for summer, and concludes whether the stage 11 optimiser is worth building. The comparison is re-run as each new season of data arrives.
 
 ### 3. Home server foundations
@@ -174,7 +199,7 @@ The main risks come from the control stages, so safety logic is built before any
 | --- | --- |
 | Overloading the incoming supply: heat pump, EV and immersion are all on the grid side of the inverter | Load shedding on the grid-meter reading with a ceiling of about 65–70 A; every override still passes through it |
 | An override, schedule or export event left running | Every override expires on its own; an absolute end-time timer sits outside the event logic |
-| Battery run too low, including during an export event | A state-of-charge floor of 15%, matching the minimum set in Victron Dynamic ESS, that no schedule or event can breach |
+| Battery run too low, including during an export event | A state-of-charge floor of 20%, matching the ESS minimum, that no schedule or event can breach |
 | Node-RED restarts mid-action | Restore a safe state on startup, with ESS scheduled charging as the fallback |
 | The battery strategy and an export event fighting each other | The active strategy is paused for the event window and restored automatically when it ends |
 | Writing to the eBUS upsets the heat pump | ebusd stays read-only until logging is proven |
