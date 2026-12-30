@@ -1,0 +1,14 @@
+[Unit]
+Description=Heatmiser neoHub logger (room temperatures to PostgreSQL)
+After=network-online.target postgresql.service
+Wants=network-online.target
+
+[Service]
+EnvironmentFile=/etc/heatmiser.env
+ExecStart=/usr/bin/python3 /opt/home-energy/collectors/heatmiser/heatmiser_logger.py
+Restart=always
+RestartSec=30
+DynamicUser=yes
+
+[Install]
+WantedBy=multi-user.target
