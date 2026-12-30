@@ -1,0 +1,415 @@
+[
+    {
+        "id": "094e5bf3f05e6533",
+        "type": "tab",
+        "label": "charge_and_export_cosy",
+        "disabled": false,
+        "info": "",
+        "env": []
+    },
+    {
+        "id": "ebdeee4b081f2d7e",
+        "type": "inject",
+        "z": "094e5bf3f05e6533",
+        "name": "Daily",
+        "props": [
+            {
+                "p": "payload"
+            },
+            {
+                "p": "topic",
+                "vt": "str"
+            }
+        ],
+        "repeat": "",
+        "crontab": "00 03 * * *",
+        "once": true,
+        "onceDelay": 0.1,
+        "topic": "",
+        "payload": "",
+        "payloadType": "date",
+        "x": 70,
+        "y": 40,
+        "wires": [
+            [
+                "f4ccd302d7b7ef30"
+            ]
+        ]
+    },
+    {
+        "id": "f4ccd302d7b7ef30",
+        "type": "http request",
+        "z": "094e5bf3f05e6533",
+        "name": "My account",
+        "method": "GET",
+        "ret": "obj",
+        "paytoqs": "ignore",
+        "url": "https://api.octopus.energy/v1/accounts/A-XXXXXXXXXX/",
+        "tls": "",
+        "persist": false,
+        "proxy": "",
+        "insecureHTTPParser": false,
+        "authType": "basic",
+        "senderr": false,
+        "headers": [],
+        "x": 270,
+        "y": 40,
+        "wires": [
+            [
+                "5db2570031044486"
+            ]
+        ]
+    },
+    {
+        "id": "5db2570031044486",
+        "type": "function",
+        "z": "094e5bf3f05e6533",
+        "name": "Find tariffs",
+        "func": "const now = Date.now();\nlet exportTariff = null, importTariff = null;\n\nfor (const property of (msg.payload.properties || [])) {\n  for (const meter of (property.electricity_meter_points || [])) {\n    for (const a of (meter.agreements || [])) {\n      const from = Date.parse(a.valid_from);\n      const to = a.valid_to ? Date.parse(a.valid_to) : Infinity;\n      if (from <= now && now < to) {\n        if (meter.is_export) exportTariff = a.tariff_code;\n        else importTariff = a.tariff_code;\n      }\n    }\n  }\n}\n\nif (!exportTariff) {\n  node.warn('No current export tariff found on the account');\n  node.status({ fill: 'red', shape: 'ring', text: 'no export tariff' });\n  return null;\n}\nflow.set('exportTariff', exportTariff);\nflow.set('importTariff', importTariff);\nnode.status({ fill: 'green', shape: 'dot', text: `export ${exportTariff} | import ${importTariff}` });\nreturn msg;",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 450,
+        "y": 40,
+        "wires": [
+            [
+                "52dc3f3936248e6b"
+            ]
+        ]
+    },
+    {
+        "id": "09f444fe18146062",
+        "type": "inject",
+        "z": "094e5bf3f05e6533",
+        "name": "Every hour",
+        "props": [
+            {
+                "p": "payload"
+            },
+            {
+                "p": "topic",
+                "vt": "str"
+            }
+        ],
+        "repeat": "3600",
+        "crontab": "",
+        "once": true,
+        "onceDelay": "5",
+        "topic": "",
+        "payload": "",
+        "payloadType": "date",
+        "x": 450,
+        "y": 100,
+        "wires": [
+            [
+                "52dc3f3936248e6b"
+            ]
+        ]
+    },
+    {
+        "id": "52dc3f3936248e6b",
+        "type": "function",
+        "z": "094e5bf3f05e6533",
+        "name": "Build URL",
+        "func": "const tariff = flow.get('exportTariff');\nif (!tariff) return null;              // account not read yet\nconst product = tariff.slice(5, -2);   // E-1R-<product>-M  ->  <product>\nconst from = new Date(Date.now() - 60 * 60 * 1000).toISOString();\nmsg.url = `https://api.octopus.energy/v1/products/${product}/electricity-tariffs/${tariff}/standard-unit-rates/?period_from=${from}&page_size=200`;\nreturn msg;",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 620,
+        "y": 40,
+        "wires": [
+            [
+                "a1b0435c17141bfb"
+            ]
+        ]
+    },
+    {
+        "id": "a1b0435c17141bfb",
+        "type": "http request",
+        "z": "094e5bf3f05e6533",
+        "name": "Prices",
+        "method": "GET",
+        "ret": "obj",
+        "paytoqs": "ignore",
+        "url": "",
+        "tls": "",
+        "persist": false,
+        "proxy": "",
+        "insecureHTTPParser": false,
+        "authType": "",
+        "senderr": false,
+        "headers": [],
+        "x": 770,
+        "y": 40,
+        "wires": [
+            [
+                "a652ae443ed0dc8d"
+            ]
+        ]
+    },
+    {
+        "id": "a652ae443ed0dc8d",
+        "type": "function",
+        "z": "094e5bf3f05e6533",
+        "name": "Store prices",
+        "func": "const rates = (msg.payload && msg.payload.results) || [];\nconst prices = rates.map(r => ({\n  from: Date.parse(r.valid_from),\n  to: r.valid_to ? Date.parse(r.valid_to) : Infinity,\n  p: r.value_inc_vat\n}));\nif (prices.length === 0) {\n  node.warn('No Agile Outgoing prices returned');\n  node.status({ fill: 'red', shape: 'ring', text: 'no prices' });\n  return null;\n}\nflow.set('prices', prices);\nconst last = new Date(Math.max(...prices.map(x => x.from)));\nnode.status({ fill: 'green', shape: 'dot', text: `${prices.length} slots to ${last.toISOString().slice(0, 16)}` });\nreturn null;",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 930,
+        "y": 40,
+        "wires": [
+            []
+        ]
+    },
+    {
+        "id": "8b96ceeeadf704a2",
+        "type": "victron-input-battery",
+        "z": "094e5bf3f05e6533",
+        "outputs": 1,
+        "service": "com.victronenergy.battery/512",
+        "path": "/Soc",
+        "serviceObj": {
+            "service": "com.victronenergy.battery/512",
+            "name": "BMS16S200A-ST061",
+            "communityTag": "battery"
+        },
+        "pathObj": {
+            "path": "/Soc",
+            "type": "float",
+            "name": "State of charge (%)"
+        },
+        "name": "Battery Monitor",
+        "onlyChanges": false,
+        "roundValues": "no",
+        "rateLimit": 0,
+        "conditionalMode": false,
+        "condition1HysteresisEnabled": false,
+        "condition1HysteresisThreshold": "",
+        "outputTrue": "true",
+        "outputFalse": "false",
+        "debounce": "2000",
+        "x": 80,
+        "y": 180,
+        "wires": [
+            [
+                "1f46e826941b380d"
+            ]
+        ]
+    },
+    {
+        "id": "1f46e826941b380d",
+        "type": "change",
+        "z": "094e5bf3f05e6533",
+        "name": "Remember SOC",
+        "rules": [
+            {
+                "t": "set",
+                "p": "soc",
+                "pt": "flow",
+                "to": "payload",
+                "tot": "msg"
+            }
+        ],
+        "action": "",
+        "property": "",
+        "from": "",
+        "to": "",
+        "reg": false,
+        "x": 280,
+        "y": 180,
+        "wires": [
+            []
+        ]
+    },
+    {
+        "id": "7bc0c466bc779d42",
+        "type": "inject",
+        "z": "094e5bf3f05e6533",
+        "name": "Every minute",
+        "props": [
+            {
+                "p": "payload"
+            },
+            {
+                "p": "topic",
+                "vt": "str"
+            }
+        ],
+        "repeat": "60",
+        "crontab": "",
+        "once": true,
+        "onceDelay": "10",
+        "topic": "",
+        "payload": "",
+        "payloadType": "date",
+        "x": 80,
+        "y": 260,
+        "wires": [
+            [
+                "77576cb7d2dfe222"
+            ]
+        ]
+    },
+    {
+        "id": "77576cb7d2dfe222",
+        "type": "function",
+        "z": "094e5bf3f05e6533",
+        "name": "Decide setpoint",
+        "func": "// ---- Settings ----\nconst THRESHOLD = 30;     // p/kWh: export at or above this (27.7p standard rate + wear)\nconst MIN_SOC = 20;       // %: the ESS minimum state of charge\nconst CAPACITY_KWH = 20;  // usable battery capacity\nconst PEAK_LOAD_KW = 2.1; // average house load 16:00-19:00\nconst EXPORT_W = -3600;   // grid setpoint while exporting (under the 3.68 kW limit)\nconst NORMAL_W = 50;      // normal grid setpoint\n\n// ---- Current state ----\nconst enabled = flow.get('enabled') !== false;\nconst prices = flow.get('prices') || [];\nconst soc = flow.get('soc');\nconst now = new Date();\nconst slot = prices.find(x => x.from <= now.getTime() && now.getTime() < x.to);\nconst h = now.getHours();\nconst cheapWindow = (h >= 4 && h < 7) || (h >= 13 && h < 16) || h >= 22;\nconst exporting = flow.get('lastSetpoint') === EXPORT_W;\n\n// ---- Reserve: 5% above the minimum, plus enough to carry the house to 19:00 during the peak ----\nlet reserve = MIN_SOC + 5;\nif (h >= 16 && h < 19) {\n  const hoursLeft = 19 - h - now.getMinutes() / 60;\n  reserve += Math.ceil(hoursLeft * PEAK_LOAD_KW / CAPACITY_KWH * 100);\n}\n\n// ---- Decide ----\nlet setpoint = NORMAL_W, reason;\nif (!enabled) reason = 'disabled';\nelse if (!slot) reason = 'no price for now';\nelse if (cheapWindow) reason = `cheap window (${slot.p.toFixed(1)}p)`;\nelse if (typeof soc !== 'number') reason = 'no SOC yet';\nelse if (soc <= reserve || (!exporting && soc < reserve + 5)) reason = `SOC ${soc}%, reserve ${reserve}%`;\nelse if (slot.p < THRESHOLD) reason = `${slot.p.toFixed(1)}p, below ${THRESHOLD}p`;\nelse { setpoint = EXPORT_W; reason = `EXPORTING at ${slot.p.toFixed(1)}p, SOC ${soc}%`; }\n\n// ---- Output only when the decision changes ----\nnode.status({ fill: setpoint === EXPORT_W ? 'green' : 'grey', shape: 'dot', text: reason });\nif (flow.get('lastSetpoint') === setpoint) return null;\nflow.set('lastSetpoint', setpoint);\nmsg.payload = setpoint;\nmsg.topic = reason;\nreturn msg;",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 300,
+        "y": 260,
+        "wires": [
+            [
+                "29ce148c11d5d545"
+            ]
+        ]
+    },
+    {
+        "id": "29ce148c11d5d545",
+        "type": "victron-output-settings",
+        "z": "094e5bf3f05e6533",
+        "outputs": 0,
+        "service": "com.victronenergy.settings",
+        "path": "/Settings/CGwacs/AcPowerSetPoint",
+        "serviceObj": {
+            "service": "com.victronenergy.settings",
+            "name": "Venus settings",
+            "communityTag": "settings"
+        },
+        "pathObj": {
+            "path": "/Settings/CGwacs/AcPowerSetPoint",
+            "type": "float",
+            "name": "ESS control loop setpoint (W)",
+            "mode": "both"
+        },
+        "name": "Grid setpoint",
+        "onlyChanges": false,
+        "roundValues": "no",
+        "rateLimit": 0,
+        "conditionalMode": false,
+        "condition1Operator": ">",
+        "condition1HysteresisEnabled": false,
+        "condition1HysteresisThreshold": "",
+        "condition2Enabled": false,
+        "condition2Service": "",
+        "condition2Path": "",
+        "condition2Operator": ">",
+        "logicOperator": "AND",
+        "outputTrue": "true",
+        "outputFalse": "false",
+        "outputOnChange": false,
+        "debounce": 2000,
+        "x": 490,
+        "y": 260,
+        "wires": []
+    },
+    {
+        "id": "7def4da56a1166f0",
+        "type": "inject",
+        "z": "094e5bf3f05e6533",
+        "name": "Enable",
+        "props": [
+            {
+                "p": "payload"
+            },
+            {
+                "p": "topic",
+                "vt": "str"
+            }
+        ],
+        "repeat": "",
+        "crontab": "",
+        "once": false,
+        "onceDelay": 0.1,
+        "topic": "",
+        "payload": "true",
+        "payloadType": "bool",
+        "x": 70,
+        "y": 340,
+        "wires": [
+            [
+                "68ecba94d99207b5"
+            ]
+        ]
+    },
+    {
+        "id": "1bb56f66b597f2c9",
+        "type": "inject",
+        "z": "094e5bf3f05e6533",
+        "name": "Disable",
+        "props": [
+            {
+                "p": "payload"
+            },
+            {
+                "p": "topic",
+                "vt": "str"
+            }
+        ],
+        "repeat": "",
+        "crontab": "",
+        "once": false,
+        "onceDelay": 0.1,
+        "topic": "",
+        "payload": "false",
+        "payloadType": "bool",
+        "x": 70,
+        "y": 400,
+        "wires": [
+            [
+                "68ecba94d99207b5"
+            ]
+        ]
+    },
+    {
+        "id": "68ecba94d99207b5",
+        "type": "change",
+        "z": "094e5bf3f05e6533",
+        "name": "Set enabled",
+        "rules": [
+            {
+                "t": "set",
+                "p": "enabled",
+                "pt": "flow",
+                "to": "payload",
+                "tot": "msg"
+            }
+        ],
+        "action": "",
+        "property": "",
+        "from": "",
+        "to": "",
+        "reg": false,
+        "x": 270,
+        "y": 360,
+        "wires": [
+            [
+                "77576cb7d2dfe222"
+            ]
+        ]
+    },
+    {
+        "id": "e81cffc525489078",
+        "type": "global-config",
+        "env": [],
+        "modules": {
+            "@victronenergy/node-red-contrib-victron": "1.7.27"
+        }
+    }
+]

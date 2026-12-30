@@ -125,11 +125,11 @@ most of the manual entries in `data_periods.md`.
 
 | Status | Path (service `settings/0`) | Why |
 | --- | --- | --- |
-| ⚪ | `Settings/CGwacs/BatteryLife/MinimumSocLimit` | Minimum SOC (15%) |
+| ⚪ | `Settings/CGwacs/BatteryLife/MinimumSocLimit` | Minimum SOC (20%) |
 | ⚪ | `Settings/CGwacs/BatteryLife/State` | ESS mode: optimised, with or without BatteryLife, keep charged |
 | ⚪ | `Settings/CGwacs/Hub4Mode` | ESS control mode |
 | ⚪ | `Settings/CGwacs/MaxChargePower`, `MaxDischargePower` | User power limits |
-| ⚪ | `Settings/CGwacs/AcPowerSetPoint` | Grid set point |
+| 🟡 | `Settings/CGwacs/AcPowerSetPoint` | Grid setpoint. Changed by the Agile export flow (50 W normal, −3,600 W exporting), so logging it shows every export decision |
 | ⚪ | `Settings/CGwacs/MaxFeedInPower`, `OvervoltageFeedIn`, `PreventFeedback` | Export settings (3.68 kW cap) |
 | ⚪ | `Settings/CGwacs/BatteryLife/Schedule/Charge/<0–4>/Day`, `Start`, `Duration`, `Soc` | The scheduled-charge windows themselves |
 | 🟡 | `Settings/DynamicEss/Mode` | Whether Victron Dynamic ESS is actually on (0 = off). The most important setting to log |

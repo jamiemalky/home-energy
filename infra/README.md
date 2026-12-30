@@ -26,15 +26,9 @@ Grafana and the analysis code. See stage 3 in
 
 ## Network
 
-| Item | Detail |
-| --- | --- |
-| Hostname | `pve.home` |
-| IP address | `192.168.8.10/24` (static, set in the installer) |
-| Gateway and DNS | `192.168.8.1` (home router) |
-| Web interface | `https://192.168.8.20:8006` (log in as root, realm Linux PAM) |
+Devices that other systems connect to (the server, the data container, the eBUS adapter, the grid meter bridge and the GX) have fixed addresses set on the devices themselves, outside the router's DHCP range, so a router reset doesn't move them. The addresses are kept in a private note, not in this repository.
 
-All addresses are on the private home network and can't be reached from the
-internet.
+A replacement router must keep the same LAN range, DHCP range and Wi-Fi name and password. If a device's address changes, update: `/etc/default/ebusd` (eBUS adapter), `/data/em112/socat/run` on the GX (grid meter bridge), and the Victron GX broker in the server's Node-RED (GX).
 
 ## BIOS settings
 
@@ -52,7 +46,7 @@ Changed from the defaults (press F10 at power-on to reach the BIOS):
 | Item | Detail |
 | --- | --- |
 | Container | 101 (`data`), Debian, unprivileged, start at boot |
-| IP address | `192.168.8.21/24` |
+| IP address | `servers fixed address` |
 | Resources | 2 cores, 4 GB RAM, 64 GB disk |
 | Services | Mosquitto (MQTT broker), PostgreSQL (database `energy`, user `energy`), Node-RED (`http://192.168.8.21:1880`) |
 | Victron link | Node-RED connects to the GX MQTT broker on port 8883 with TLS (GX security profile: Secured) |
@@ -62,7 +56,7 @@ Changed from the defaults (press F10 at power-on to reach the BIOS):
  
 | Item | Detail |
 | --- | --- |
-| Adapter | eBUS Adapter Stick C6 at `192.168.8.131`, Wi-Fi, wired in parallel at the sensoCOMFORT backplate |
+| Adapter | eBUS Adapter Stick C6 at `eBUS fixed address`, Wi-Fi, wired in parallel at the sensoCOMFORT backplate |
 | Software | ebusd 26.1, installed in the data container from the GitHub release `.deb` (does not update automatically) |
 | Definitions | Local copy of the ebusd configuration in `/opt/ebusd-config` (cloned from github.com/eBUS/ebus.github.io) |
 | Outdoor unit | Reports as `HMUX0`, which has no official definition file. `08.hmu.csv` was copied to `08.hmux0.csv`; most values decode, but `CurrentYieldPower`, `RunDataStatuscode`, `ConsumptionTotal` and `YieldTotal` do not |
@@ -73,7 +67,7 @@ Changed from the defaults (press F10 at power-on to reach the BIOS):
 Settings in `/etc/default/ebusd`:
  
 ```
-EBUSD_OPTS="--scanconfig --configpath=/opt/ebusd-config/en -d ens:192.168.8.131:9999 --latency=50 --mqtthost=localhost --mqttport=1883 --mqttjson"
+EBUSD_OPTS="--scanconfig --configpath=/opt/ebusd-config/en -d ens:<adapter-ip>:9999 --latency=50 --mqtthost=localhost --mqttport=1883 --mqttjson"
 ```
  
 
@@ -94,3 +88,9 @@ EBUSD_OPTS="--scanconfig --configpath=/opt/ebusd-config/en -d ens:192.168.8.131:
 5. Restore the containers and data from backup (backup setup to follow).
 
 Passwords are kept in a password manager, never in this repository.
+
+## Maintenance
+
+- Enter the data container from the Proxmox host shell with `pct enter 100` (no container password needed).
+- Update monthly: `apt update && apt upgrade -y` in the container, and Updates → Refresh → Upgrade for the Proxmox host. Stale package lists cause 404 errors on install.
+- `export LC_ALL=C.UTF-8` is set in the container's `/root/.bashrc` to stop locale warnings.
